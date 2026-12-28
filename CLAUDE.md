@@ -10,8 +10,11 @@ How to work on it:
 ## Hard constraint: everything must stay free
 
 The project runs on free tiers only. Flag any service that costs money before suggesting it. Current choices:
-- Hosting: Vercel Hobby
-- Backend (next step): Supabase Free. Free projects pause after a week of low activity; a scheduled job hitting the DB keeps it awake.
+- Frontend hosting: Vercel Hobby
+- API: Azure App Service F1 (60 CPU minutes a day, one copy only)
+- Database: Azure SQL free offer (100,000 vCore seconds a month). It must be allowed to sleep, so nothing may poll it. Always `AutoPause` when the free amount runs out, never `BillOverUsage`.
+- Logs: Application Insights with a daily cap
+- Never create or delete anything on Azure without asking first.
 - Scheduled jobs: GitHub Actions cron (free on public repos)
 - Map tiles: CARTO light basemap. Since Sept 2026 it needs a free key (non-commercial, 5M tiles/month) in `VITE_CARTO_KEY`; without one, `lib/tiles.js` falls back to greyed-out OpenStreetMap tiles.
 - Notifications: Web Push (VAPID). No paid push service.
@@ -27,28 +30,38 @@ ESP (EskomSePush) already tracks power, water and internet outages from communit
 
 ## Stack and structure
 
-React 19 + Vite, react-leaflet, Overpass font via Fontsource, plain CSS.
+Frontend: React 19 + Vite, react-leaflet, Overpass font via Fontsource, plain CSS.
+API: C#, ASP.NET Core on .NET 10, Entity Framework Core, SQL Server. Bicep and GitHub Actions for Azure.
 
 ```
 src/
   data/suburbs.js    suburb list with approx coordinates (JHB + Cape Town)
   data/seed.js       demo reports, timed relative to now
-  lib/store.js       THE data layer: getReports, addReport, subscribe, cooldownRemaining, resetDemo
+  lib/store.js       THE data layer: getReports, addReport, subscribe, getHistory, cooldownRemaining, resetDemo
+  lib/apiStore.js    live mode: talks to the C# API (only store.js imports it)
+  lib/demoStore.js   demo mode: localStorage (only store.js imports it)
+  lib/device.js      this browser's random ID
   lib/status.js      reports -> suburb state (dry | low | restored | unknown), dry gauge maths
   lib/format.js      durations and dates (en-ZA)
   hooks/             useReports (live data), useNow (1-minute tick), useWatchlist (localStorage)
-  components/        Header, MapView, SuburbList, SuburbRow, SuburbDetail, DryGauge
+  components/        Header, ConnectionNote, MapView, SuburbList, SuburbRow, SuburbDetail, OutageHistory, DryGauge
+api/
+  Kraan.Api/         the API
+  Kraan.Api.Tests/   xUnit tests; the SQL ones need KRAAN_TEST_SQL and always run in CI
+infra/               Bicep files for Azure, see infra/README.md
 ```
 
 Rules:
-- **Only `lib/store.js` knows where data lives.** It currently uses localStorage. When moving to Supabase, rewrite store.js and keep the function signatures and data shapes the same; components shouldn't need to change.
-- Report shape: `{ id, suburbId, status: 'no_water' | 'low_pressure' | 'restored', at: <ms timestamp>, deviceId }`.
-- Status logic (lib/status.js): every report since the last "restored" belongs to the current outage; the oldest of them is when it started. Outages with no report for 3 days drop off; "back on" shows for 24 hours.
-- Spam limit: one report per suburb per device every 30 minutes.
+- **Only `lib/store.js` knows where data lives.** With `VITE_API_URL` set it uses the API; without it, or with `?demo` in the address, it uses demo data. Never mix the two, and never put demo reports in the real database.
+- **The API answers reads from memory** and only touches the database on a cold start or for a new report. `/healthz` never touches it.
+- **Privacy:** the database holds a hash of the device ID. The API never sends out anyone else's device ID.
+- Report shape: `{ id, suburbId, status: 'no_water' | 'low_pressure' | 'restored', at: <ms timestamp>, deviceId }`. From the API, `deviceId` is null on other people's reports.
+- Status logic (lib/status.js): every report since the last "restored" belongs to the current outage; the oldest of them is when it started. Outages with no report for 3 days drop off, and a later report starts a new one; "back on" shows for 24 hours. `OutageHistory.cs` in the API follows the same rules, so change both together.
+- Spam limit: one report per suburb per device every 30 minutes, enforced by the API. It also limits by IP address.
 
 - The open suburb lives in the URL (`?suburb=<id>`, `hooks/useSelectedSuburb.js`) so links can be shared.
 
-Run: `npm install`, `npm run dev`, `npm test` (Vitest; `lib/*.test.js`), `npm run build`, `npm run lint`.
+Run: `npm install`, `npm run dev`, `npm test` (Vitest; `lib/*.test.js`), `npm run build`, `npm run lint`. API: `dotnet test` in `api/`.
 
 ## Design system (keep to it)
 
@@ -73,9 +86,9 @@ Concept: reservoirs and dry taps, not a generic blue "water app".
 
 ## Roadmap (in order)
 
-1. [ ] **Supabase backend**: `reports` table, row-level security (anyone can insert, nobody can update or delete), realtime subscription in store.js, anonymous auth or device ID for the cooldown, enforced server-side. Env vars in `.env.local` (never commit keys).
+1. [ ] **C# backend on Azure**: ASP.NET Core API, Azure SQL, checks every 60 seconds. Built and tested; still to be deployed.
 2. [ ] **Cape Town official alerts**: GitHub Actions cron fetches the City's public service-alerts feed, stores water outages as "City notice" entries shown separately from resident reports.
-3. [ ] **Outage history per suburb**: past outages, count this year, total days without water, shareable link.
+3. [ ] **Outage history per suburb**: this year's outages and total time without water are done. Still to do: a shareable page.
 4. [ ] **Web Push alerts** for watched suburbs.
 5. [ ] **Johannesburg Water notices**: scrape the daily status updates on their website (fragile; isolate the parser).
 6. [ ] **Water tanker reports**.
@@ -83,4 +96,4 @@ Concept: reservoirs and dry taps, not a generic blue "water app".
 
 ## Deploying
 
-Vercel, connected to the GitHub repo (Stormzy-webdev/kraan). Supabase keys go in Vercel's environment variables.
+Vercel, connected to the GitHub repo (Stormzy-webdev/kraan). `VITE_API_URL` goes in Vercel's environment variables. The API deploys with the "Deploy API" workflow, started by hand.
