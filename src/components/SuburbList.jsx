@@ -26,7 +26,7 @@ function Section({ title, hint, items, ...rowProps }) {
   )
 }
 
-export default function SuburbList({ suburbs, statuses, watching, now, selectedId, onSelect }) {
+export default function SuburbList({ suburbs, statuses, watching, now, selectedId, onSelect, loaded, empty }) {
   const [query, setQuery] = useState('')
 
   const items = useMemo(
@@ -71,7 +71,14 @@ export default function SuburbList({ suburbs, statuses, watching, now, selectedI
       <Section title="No water now" items={dry} {...rowProps} />
       <Section title="Low pressure" items={low} {...rowProps} />
       <Section title="Back on in the last day" items={back} {...rowProps} />
-      {!dry.length && !low.length && (
+      {!loaded && <p className="list-section__hint">Outages will show here once reports load.</p>}
+      {empty && (
+        <p className="list-section__hint">
+          No reports yet. If your taps are dry, find your suburb and report it.{' '}
+          <a href="?demo">See demo data</a>
+        </p>
+      )}
+      {loaded && !empty && !dry.length && !low.length && (
         <p className="list-section__hint">
           No outages reported in this city right now. If your taps are dry, find your suburb and report it.
         </p>

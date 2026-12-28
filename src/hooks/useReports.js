@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getReports, subscribe } from '../lib/store'
+import { getReports, subscribe, subscribeConnection } from '../lib/store'
 
 /** Live list of reports. Re-renders when anyone adds one. */
 export function useReports() {
@@ -22,6 +22,13 @@ export function useReports() {
   }, [])
 
   return { reports, loading }
+}
+
+/** How the connection to the server is doing. See subscribeConnection in store.js. */
+export function useConnection() {
+  const [connection, setConnection] = useState({ state: 'loading', loadedAt: null })
+  useEffect(() => subscribeConnection(setConnection), [])
+  return connection
 }
 
 /** The current time, refreshed every minute so durations keep counting. */

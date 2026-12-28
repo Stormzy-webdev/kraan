@@ -1,6 +1,13 @@
 import { CITIES } from '../data/suburbs'
 
-export default function Header({ cityId, onCityChange, dryCount }) {
+function countText(dryCount, { state, loadedAt }) {
+  // Until reports have arrived we don't know, so don't say "no outages".
+  if (loadedAt === null) return state === 'down' ? 'Reports unavailable' : 'Loading reports'
+  if (dryCount === 0) return 'No outages reported'
+  return `${dryCount} suburb${dryCount === 1 ? '' : 's'} without water`
+}
+
+export default function Header({ cityId, onCityChange, dryCount, connection }) {
   return (
     <header className="header">
       <div className="brand">
@@ -42,9 +49,7 @@ export default function Header({ cityId, onCityChange, dryCount }) {
       </div>
 
       <p className="header__count" aria-live="polite">
-        {dryCount === 0
-          ? 'No outages reported'
-          : `${dryCount} suburb${dryCount === 1 ? '' : 's'} without water`}
+        {countText(dryCount, connection)}
       </p>
     </header>
   )

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import DryGauge from './DryGauge'
+import OutageHistory from './OutageHistory'
 import { addReport, cooldownRemaining } from '../lib/store'
 import { ago, duration, when } from '../lib/format'
 import { CITIES } from '../data/suburbs'
@@ -16,7 +17,8 @@ const REPORT_TEXT = {
   restored: "Water's back",
 }
 
-function headline(status, now) {
+function headline(status, now, loaded) {
+  if (!loaded) return { big: 'Not loaded yet', small: 'Waiting for reports from the server.' }
   const { state, since, outageMs } = status
   if (state === 'dry') return { big: duration(now - since), small: 'without water' }
   if (state === 'low') return { big: duration(now - since), small: 'of low pressure' }
@@ -28,7 +30,17 @@ function headline(status, now) {
   return { big: 'No recent reports', small: 'Is your water off? Let your neighbours know.' }
 }
 
-export default function SuburbDetail({ suburb, status, reports, now, watching, onToggleWatch, onClose }) {
+function errorText(err, suburbName) {
+  if (err.message === 'cooldown') {
+    const mins = Math.ceil((err.waitMs ?? 0) / 60000)
+    return `You reported on ${suburbName} recently. You can add another update in ${mins} minute${mins === 1 ? '' : 's'}.`
+  }
+  if (err.message === 'too_many_requests')
+    return 'Too many reports from your network. Try again in a few minutes.'
+  return "Your report wasn't sent. Check your connection and try again."
+}
+
+export default function SuburbDetail({ suburb, status, reports, now, loaded, online, watching, onToggleWatch, onClose }) {
   const [message, setMessage] = useState(null)
   const [busy, setBusy] = useState(false)
   const headingRef = useRef(null)
@@ -45,21 +57,18 @@ export default function SuburbDetail({ suburb, status, reports, now, watching, o
   }, [suburb.id])
 
   const wait = cooldownRemaining(reports, suburb.id, now)
-  const { big, small } = headline(status, now)
+  const { big, small } = headline(status, now, loaded)
   const running = status.state === 'dry' || status.state === 'low'
   const recent = [...status.reports].reverse().slice(0, 8)
 
   async function report(action) {
     setBusy(true)
+    setMessage({ kind: 'none', text: 'Sending your report.' })
     try {
       await addReport(suburb.id, action.status)
       setMessage({ kind: 'ok', text: `Added your report: ${action.done} in ${suburb.name}.` })
     } catch (err) {
-      const mins = Math.ceil((err.waitMs ?? 0) / 60000)
-      setMessage({
-        kind: 'wait',
-        text: `You reported on ${suburb.name} recently. You can add another update in ${mins} minute${mins === 1 ? '' : 's'}.`,
-      })
+      setMessage({ kind: 'wait', text: errorText(err, suburb.name) })
     } finally {
       setBusy(false)
     }
@@ -132,6 +141,8 @@ export default function SuburbDetail({ suburb, status, reports, now, watching, o
               : 'Reports are anonymous.')}
         </p>
       </section>
+
+      <OutageHistory suburbId={suburb.id} reportCount={status.reports.length} online={online} />
 
       {recent.length > 0 && (
         <section className="detail__history" aria-labelledby="history-title">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ago, duration, shortDuration } from './format'
+import { ago, day, duration, shortDuration } from './format'
 
 const MIN = 60 * 1000
 const HOUR = 60 * MIN
@@ -27,6 +27,12 @@ describe('shortDuration', () => {
     expect(shortDuration(6 * HOUR)).toBe('6h')
     expect(shortDuration(3 * DAY + 4 * HOUR)).toBe('3d 4h')
     expect(shortDuration(9 * DAY)).toBe('9d')
+  })
+})
+
+describe('day', () => {
+  it('uses South African time wherever the reader is', () => {
+    expect(day(Date.UTC(2025, 11, 31, 22, 30))).toMatch(/^0?1 Jan$/) // 00:30 in Johannesburg
   })
 })
 

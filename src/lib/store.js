@@ -1,64 +1,50 @@
-// The data layer. Every part of the UI goes through these functions,
-// so swapping localStorage for a real backend (Supabase, Express + Postgres)
-// later only means rewriting this file. The function signatures stay the same.
+// The data layer. Every part of the UI goes through these functions, and this
+// is the only file that knows where the data lives:
+//   apiStore.js   the real reports, from the C# API
+//   demoStore.js  made-up reports, saved in this browser only
+//
+// The mode is picked once, when the page loads, so real and demo reports can
+// never end up mixed together.
 
-import { makeSeedReports } from '../data/seed'
+import * as apiStore from './apiStore'
+import * as demoStore from './demoStore'
+import { getDeviceId } from './device'
 
-const REPORTS_KEY = 'kraan.reports.v1'
-const DEVICE_KEY = 'kraan.device'
+/** Is there a real API to talk to? Without one, the app is always a demo. */
+export const hasApi = Boolean(import.meta.env.VITE_API_URL)
+
+/** Demo mode: no API, or the page was opened with ?demo in the address. */
+export const isDemo =
+  !hasApi || new URLSearchParams(globalThis.location?.search ?? '').has('demo')
+
+const store = isDemo ? demoStore : apiStore
 
 // One report per suburb per device every 30 minutes, to stop spam taps.
+// The API enforces this too; here it's only used to disable the buttons.
 export const REPORT_COOLDOWN_MS = 30 * 60 * 1000
 
-const listeners = new Set()
-
-function safeRead(key) {
-  try {
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-
-function safeWrite(key, value) {
-  try {
-    localStorage.setItem(key, value)
-  } catch {
-    // Private mode or storage full: the app still works for this visit.
-  }
-}
-
-let memoryReports = null
-
-function loadReports() {
-  if (memoryReports) return memoryReports
-  const raw = safeRead(REPORTS_KEY)
-  try {
-    memoryReports = raw ? JSON.parse(raw) : makeSeedReports()
-  } catch {
-    memoryReports = makeSeedReports()
-  }
-  return memoryReports
-}
-
-function saveReports(reports) {
-  memoryReports = reports
-  safeWrite(REPORTS_KEY, JSON.stringify(reports))
-  listeners.forEach((fn) => fn(reports))
-}
-
-export function getDeviceId() {
-  let id = safeRead(DEVICE_KEY)
-  if (!id) {
-    id = crypto.randomUUID()
-    safeWrite(DEVICE_KEY, id)
-  }
-  return id
-}
-
 /** All reports, oldest first. */
-export async function getReports() {
-  return [...loadReports()].sort((a, b) => a.at - b.at)
+export const getReports = store.getReports
+
+/** Get told whenever reports change. Returns an unsubscribe function. */
+export const subscribe = store.subscribe
+
+/** This year's outages for one suburb. */
+export const getHistory = store.getHistory
+
+/**
+ * Get told how the connection is doing: { state, loadedAt }.
+ * state: 'loading' | 'waking' | 'live' | 'down' | 'demo'
+ * loadedAt: when reports last arrived, or null if they never have.
+ */
+export const subscribeConnection = store.subscribeConnection
+
+/** Check for new reports now. */
+export const refresh = store.refresh
+
+/** Put the demo data back. Only does something in demo mode. */
+export const resetDemo = () => {
+  if (isDemo) demoStore.resetDemo()
 }
 
 /** Milliseconds until this device may report on this suburb again (0 = now). */
@@ -72,42 +58,11 @@ export function cooldownRemaining(reports, suburbId, now = Date.now()) {
 
 /** Add a report. status: 'no_water' | 'low_pressure' | 'restored' */
 export async function addReport(suburbId, status) {
-  const reports = loadReports()
-  const wait = cooldownRemaining(reports, suburbId)
+  const wait = cooldownRemaining(await store.currentReports(), suburbId)
   if (wait > 0) {
     const err = new Error('cooldown')
     err.waitMs = wait
     throw err
   }
-  const report = {
-    id: crypto.randomUUID(),
-    suburbId,
-    status,
-    at: Date.now(),
-    deviceId: getDeviceId(),
-  }
-  saveReports([...reports, report])
-  return report
-}
-
-/** Get told whenever reports change. Returns an unsubscribe function. */
-export function subscribe(fn) {
-  listeners.add(fn)
-  // Keep other open tabs in sync.
-  const onStorage = (e) => {
-    if (e.key === REPORTS_KEY) {
-      memoryReports = null
-      fn(loadReports())
-    }
-  }
-  window.addEventListener('storage', onStorage)
-  return () => {
-    listeners.delete(fn)
-    window.removeEventListener('storage', onStorage)
-  }
-}
-
-/** Put the demo data back. Handy while building. */
-export function resetDemo() {
-  saveReports(makeSeedReports())
+  return store.addReport(suburbId, status)
 }
