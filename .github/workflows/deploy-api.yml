@@ -16,6 +16,8 @@ jobs:
 
   deploy:
     needs: test
+    # The production environment must also be limited to main, see infra/README.md.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # Azure only accepts sign-ins from this environment.
     environment: production
