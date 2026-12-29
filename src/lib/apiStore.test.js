@@ -8,7 +8,12 @@ let respond // what the pretend server answers
 let page // stands in for the browser's document
 let store
 
-const reply = (body, status = 200) => ({ ok: status < 400, status, json: async () => body })
+const reply = (body, status = 200, headers = {}) => ({
+  ok: status < 400,
+  status,
+  headers: new Headers(headers),
+  json: async () => body,
+})
 const report = (id, at, extra) => ({ id, suburbId: 'melville', status: 'no_water', at, deviceId: null, ...extra })
 
 beforeEach(async () => {
@@ -90,6 +95,22 @@ describe('live mode', () => {
       message: 'cooldown',
       waitMs: 90_000,
     })
+  })
+
+  it.each([-60, 60])('waits 30 minutes even if the phone clock is %i minutes out', async (minutesOut) => {
+    const MINUTE = 60_000
+    const serverNow = () => Date.now() - minutesOut * MINUTE
+    const mine = report('mine', serverNow(), { deviceId: (await import('./device')).getDeviceId() })
+    respond = (url, o) => {
+      const headers = { Date: new Date(serverNow()).toUTCString() }
+      return o.method === 'POST' ? reply(mine, 201, headers) : reply([mine], 200, headers)
+    }
+    await store.addReport('melville', 'no_water')
+    expect(store.cooldownRemaining([mine], 'melville')).toBe(30 * MINUTE)
+    await vi.advanceTimersByTimeAsync(29 * MINUTE)
+    expect(store.cooldownRemaining([mine], 'melville')).toBe(MINUTE)
+    await vi.advanceTimersByTimeAsync(MINUTE)
+    expect(store.cooldownRemaining([mine], 'melville')).toBe(0)
   })
 
   it('sends the device ID in a header, never in the address', async () => {

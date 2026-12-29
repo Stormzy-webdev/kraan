@@ -101,6 +101,10 @@ public class NetworkTests
         Assert.False((await Preflight(client, "https://evil.example")).Headers.Contains("Access-Control-Allow-Origin"));
         var get = await client.Send(HttpMethod.Get, "/api/suburbs", headers: ("Origin", "https://evil.example"));
         Assert.False(get.Headers.Contains("Access-Control-Allow-Origin"));
+
+        // The listed site may also read the server's time.
+        var allowed = await client.Send(HttpMethod.Get, "/api/suburbs", headers: ("Origin", Site));
+        Assert.Equal("Date", allowed.Headers.GetValues("Access-Control-Expose-Headers").Single());
     }
 
     [Theory]

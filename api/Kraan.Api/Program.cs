@@ -25,6 +25,7 @@ builder.Services.AddCors(cors => cors.AddDefaultPolicy(policy => policy
     .WithOrigins(config.GetSection("AllowedOrigins").Get<string[]>() ?? [])
     .WithHeaders("content-type", DeviceId.Header.ToLowerInvariant())
     .WithMethods("GET", "POST")
+    .WithExposedHeaders("Date") // lets the frontend correct for a wrong phone clock
     .SetPreflightMaxAge(TimeSpan.FromHours(1))));
 
 // Azure sets WEBSITE_SITE_NAME on App Service. There, every request arrives through Azure's

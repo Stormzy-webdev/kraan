@@ -24,6 +24,9 @@ let inFlight = null // the check that's busy, if any
 let lastCheck = null // when the last check finished
 let timer = null
 
+// How far the server's clock is ahead of this device's. Phones can be wrong by an hour.
+let clockOffsetMs = 0
+
 const listeners = new Set()
 const connectionListeners = new Set()
 
@@ -38,6 +41,9 @@ async function request(path, options = {}) {
     headers: { ...options.headers, 'X-Device-Id': getDeviceId() },
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
+  // Every answer says what time the server thinks it is.
+  const serverTime = Date.parse(res.headers.get('Date'))
+  if (!Number.isNaN(serverTime)) clockOffsetMs = serverTime - Date.now()
   if (res.ok) return res.json()
 
   // The API explains errors as { error, message, waitMs? }.
@@ -95,6 +101,9 @@ export async function getReports() {
   await refresh()
   return reports
 }
+
+/** Add this to the device's time to get the server's, which report times use. */
+export const clockOffset = () => clockOffsetMs
 
 /** What we have right now, without asking the server. */
 export async function currentReports() {

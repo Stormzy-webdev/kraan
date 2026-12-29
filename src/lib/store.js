@@ -53,7 +53,8 @@ export function cooldownRemaining(reports, suburbId, now = Date.now()) {
   const mine = reports.filter((r) => r.suburbId === suburbId && r.deviceId === me)
   if (!mine.length) return 0
   const last = Math.max(...mine.map((r) => r.at))
-  return Math.max(0, last + REPORT_COOLDOWN_MS - now)
+  const wait = last + REPORT_COOLDOWN_MS - (now + store.clockOffset())
+  return Math.min(REPORT_COOLDOWN_MS, Math.max(0, wait))
 }
 
 /** Add a report. status: 'no_water' | 'low_pressure' | 'restored' */

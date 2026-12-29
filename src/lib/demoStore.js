@@ -49,6 +49,9 @@ export async function getReports() {
 
 export const currentReports = getReports
 
+// Demo reports use this device's own clock.
+export const clockOffset = () => 0
+
 export async function addReport(suburbId, status) {
   const report = {
     id: crypto.randomUUID(),
