@@ -28,13 +28,30 @@ export function ago(ms) {
   return `${duration(ms).split(',')[0]} ago`
 }
 
+// Always South African time, wherever the reader is: that's when it happened.
+const timeZone = 'Africa/Johannesburg'
+
 const dateFmt = new Intl.DateTimeFormat('en-ZA', {
+  timeZone,
   weekday: 'short',
   day: 'numeric',
   month: 'short',
   hour: '2-digit',
   minute: '2-digit',
 })
+
+const dayFmt = new Intl.DateTimeFormat('en-ZA', { timeZone, day: 'numeric', month: 'short' })
+const timeFmt = new Intl.DateTimeFormat('en-ZA', { timeZone, hour: '2-digit', minute: '2-digit' })
+
+/** "23 Nov" */
+export function day(ts) {
+  return dayFmt.format(new Date(ts))
+}
+
+/** "14:10" */
+export function time(ts) {
+  return timeFmt.format(new Date(ts))
+}
 
 /** "Sun 23 Nov, 14:10" */
 export function when(ts) {

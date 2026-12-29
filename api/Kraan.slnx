@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Kraan.Api.Tests/Kraan.Api.Tests.csproj" />
+  <Project Path="Kraan.Api/Kraan.Api.csproj" />
+</Solution>

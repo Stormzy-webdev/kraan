@@ -2,7 +2,9 @@
 //
 // The idea: walk back from the newest report. Every report since the last
 // "water's back" counts towards the current outage, and the oldest of those
-// is when the outage started.
+// is when the outage started. If nobody reports for 3 days, that outage is
+// over, and a later report starts a new one. The API's outage history
+// (api/Kraan.Api/OutageHistory.cs) follows the same rules.
 
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
@@ -10,6 +12,18 @@ const DAY = 24 * HOUR
 // After this long with no new reports, a suburb drops off the map.
 const OUTAGE_STALE_AFTER = 3 * DAY
 const RESTORED_SHOWN_FOR = DAY
+
+/** Index of the first report in the outage that reports[end] belongs to. */
+function outageStartIndex(reports, end) {
+  let i = end
+  while (
+    i > 0 &&
+    reports[i - 1].status !== 'restored' &&
+    reports[i].at - reports[i - 1].at <= OUTAGE_STALE_AFTER
+  )
+    i--
+  return i
+}
 
 /**
  * @returns {{ state: 'dry'|'low'|'restored'|'unknown', since?: number,
@@ -25,23 +39,20 @@ export function suburbStatus(reports, now = Date.now()) {
     let i = reports.length - 1
     while (i >= 0 && reports[i].status === 'restored') i--
     const firstRestored = reports[i + 1]
-    let j = i
-    while (j >= 0 && reports[j].status !== 'restored') j--
-    const outageStart = reports[j + 1]
+    // If the last report was over 3 days earlier, we don't know when it ended.
+    const known = i >= 0 && firstRestored.at - reports[i].at <= OUTAGE_STALE_AFTER
     return {
       state: 'restored',
       since: firstRestored.at,
       lastAt: last.at,
       confirmations: reports.length - 1 - i,
-      outageMs: i >= 0 && outageStart ? firstRestored.at - outageStart.at : undefined,
+      outageMs: known ? firstRestored.at - reports[outageStartIndex(reports, i)].at : undefined,
     }
   }
 
   if (now - last.at > OUTAGE_STALE_AFTER) return { state: 'unknown' }
 
-  let i = reports.length - 1
-  while (i >= 0 && reports[i].status !== 'restored') i--
-  const streak = reports.slice(i + 1)
+  const streak = reports.slice(outageStartIndex(reports, reports.length - 1))
   return {
     state: last.status === 'low_pressure' ? 'low' : 'dry',
     since: streak[0].at,

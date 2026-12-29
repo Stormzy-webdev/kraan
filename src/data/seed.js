@@ -44,3 +44,26 @@ export function makeSeedReports(now = Date.now()) {
     deviceId: `seed-device-${i}`,
   }))
 }
+
+// Past outages for the demo's outage history.
+// suburbId: [daysAgo it started, hours it lasted, reports]
+const DEMO_HISTORY = {
+  kensington: [[41, 53, 11], [78, 9, 4], [133, 76, 17], [190, 30, 8]],
+  emmarentia: [[60, 20, 5], [121, 44, 9]],
+  midrand: [[35, 14, 3], [97, 62, 12]],
+  brixton: [[52, 27, 6], [160, 11, 2]],
+  'mitchells-plain': [[66, 18, 5]],
+}
+
+export function makeSeedHistory(suburbId, now = Date.now()) {
+  return (DEMO_HISTORY[suburbId] ?? []).map(([daysAgo, hours, reportCount]) => {
+    const startedAt = now - daysAgo * 24 * HOUR
+    return {
+      startedAt,
+      endedAt: startedAt + hours * HOUR,
+      durationMs: hours * HOUR,
+      reportCount,
+      endedBy: 'restored',
+    }
+  })
+}

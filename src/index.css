@@ -263,6 +263,20 @@ button {
   border-top: 1px solid var(--concrete);
 }
 
+.panel a {
+  color: var(--teal-ink);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+/* Demo label, server waking up, server down */
+.note {
+  padding: var(--space-3) var(--space-5) calc(var(--space-3) - 2px);
+  border-bottom: 1px solid var(--concrete);
+  background: var(--limewash);
+  font-size: var(--step--1);
+}
+
 /* ------------------------------------------------------------------
    Suburb list
    ------------------------------------------------------------------ */
@@ -631,6 +645,27 @@ button {
   font-weight: 700;
 }
 
+.outages__summary {
+  font-size: var(--step--1);
+}
+
+.outages {
+  margin-top: var(--space-2);
+}
+
+.outages__item {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--concrete);
+  font-size: var(--step--1);
+}
+
+.outages__length {
+  font-weight: 700;
+}
+
 .history__item {
   display: flex;
   justify-content: space-between;
@@ -779,6 +814,7 @@ button {
     border-top: 1px solid var(--concrete);
   }
 
+  .note,
   .search,
   .list-section__title,
   .list-section__hint,

@@ -50,6 +50,20 @@ describe('suburbStatus', () => {
     expect(s.outageMs).toBe(45 * HOUR) // 50h ago to 5h ago
   })
 
+  it('starts a new outage after more than 3 days of silence', () => {
+    const joined = suburbStatus(reports(['no_water', 74], ['no_water', 2]), NOW) // exactly 3 days apart
+    expect(joined.since).toBe(NOW - 74 * HOUR)
+    const split = suburbStatus(reports(['no_water', 75], ['no_water', 2]), NOW)
+    expect(split.since).toBe(NOW - 2 * HOUR)
+    expect(split.confirmations).toBe(1)
+  })
+
+  it('has no outage length when "water\'s back" comes after more than 3 days of silence', () => {
+    const s = suburbStatus(reports(['no_water', 90], ['restored', 2]), NOW)
+    expect(s.state).toBe('restored')
+    expect(s.outageMs).toBeUndefined()
+  })
+
   it('stops showing "back on" after 24 hours', () => {
     expect(suburbStatus(reports(['no_water', 40], ['restored', 25]), NOW).state).toBe('unknown')
   })

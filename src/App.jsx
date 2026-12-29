@@ -1,17 +1,21 @@
 import { useMemo, useState } from 'react'
 import Header from './components/Header'
+import ConnectionNote from './components/ConnectionNote'
 import MapView from './components/MapView'
 import SuburbList from './components/SuburbList'
 import SuburbDetail from './components/SuburbDetail'
 import { CITIES, SUBURBS, SUBURB_BY_ID } from './data/suburbs'
 import { allStatuses } from './lib/status'
-import { resetDemo } from './lib/store'
-import { useNow, useReports } from './hooks/useReports'
+import { isDemo, resetDemo } from './lib/store'
+import { useConnection, useNow, useReports } from './hooks/useReports'
 import { useWatchlist } from './hooks/useWatchlist'
 import { useSelectedSuburb } from './hooks/useSelectedSuburb'
 
 export default function App() {
   const { reports } = useReports()
+  const connection = useConnection()
+  const loaded = connection.loadedAt !== null
+  const online = connection.state === 'live' || connection.state === 'demo'
   const now = useNow()
   const { watching, isWatching, toggle } = useWatchlist()
   const [selectedId, setSelectedId] = useSelectedSuburb()
@@ -47,7 +51,7 @@ export default function App() {
       <a className="skip-link" href="#panel">
         Skip to suburb list
       </a>
-      <Header cityId={cityId} onCityChange={changeCity} dryCount={dryCount} />
+      <Header cityId={cityId} onCityChange={changeCity} dryCount={dryCount} connection={connection} />
 
       <main className="layout">
         <div className="map-wrap">
@@ -67,6 +71,7 @@ export default function App() {
         </div>
 
         <aside id="panel" className="panel" tabIndex={-1}>
+          <ConnectionNote connection={connection} />
           {selected ? (
             <SuburbDetail
               key={selected.id}
@@ -74,6 +79,8 @@ export default function App() {
               status={statuses[selected.id]}
               reports={reports}
               now={now}
+              loaded={loaded}
+              online={online}
               watching={isWatching(selected.id)}
               onToggleWatch={toggle}
               onClose={() => setSelectedId(null)}
@@ -82,6 +89,8 @@ export default function App() {
             <SuburbList
               suburbs={suburbs}
               statuses={statuses}
+              loaded={loaded}
+              empty={!isDemo && loaded && reports.length === 0}
               watching={watching}
               now={now}
               selectedId={selectedId}
@@ -93,12 +102,14 @@ export default function App() {
               Reports come from residents and aren't official. For updates from the city, check Johannesburg
               Water or the City of Cape Town.
             </p>
-            <p>
-              This build runs on demo data saved in your browser.{' '}
-              <button type="button" className="link-button" onClick={resetDemo}>
-                Reset demo data
-              </button>
-            </p>
+            {isDemo && (
+              <p>
+                This is demo data saved in your browser.{' '}
+                <button type="button" className="link-button" onClick={resetDemo}>
+                  Reset demo data
+                </button>
+              </p>
+            )}
           </footer>
         </aside>
       </main>
