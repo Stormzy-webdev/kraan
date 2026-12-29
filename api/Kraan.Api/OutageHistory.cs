@@ -47,14 +47,15 @@ public static class OutageHistory
     }
 
     /// <summary>
-    /// The reports of the streak the map is showing now: still going on, or "back on" in the last
-    /// day (as in status.js). Empty if none. Same input as ForYear.
+    /// The reports of the streak the map is showing now: still going on, or "back on" with the
+    /// latest "restored" in the last day (as in status.js). Empty if none. Same input as ForYear.
     /// </summary>
-    public static List<Report> OnTheMap(IEnumerable<Report> reports, DateTimeOffset now)
+    public static List<Report> OnTheMap(IReadOnlyCollection<Report> reports, DateTimeOffset now)
     {
         var last = Streaks(reports, now).LastOrDefault();
         if (last is null) return [];
-        var backOnToday = last.EndedBy == "restored" && now - last.EndedAt <= TimeSpan.FromDays(1);
+        // When a streak ended with "restored", every report after it is another "restored".
+        var backOnToday = last.EndedBy == "restored" && now - reports.Last().At <= TimeSpan.FromDays(1);
         return last.EndedBy is null || backOnToday ? last.Reports : [];
     }
 

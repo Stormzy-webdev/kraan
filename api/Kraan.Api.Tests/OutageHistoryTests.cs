@@ -149,4 +149,11 @@ public class OutageHistoryTests
         Assert.Empty(OutageHistory.OnTheMap([At(Now - Days(3)), At(Now - Days(1.1), Back)], Now));
         Assert.Empty(OutageHistory.OnTheMap([At(Now - Days(4))], Now));
     }
+
+    [Fact]
+    public void Back_on_stays_on_the_map_for_a_day_after_the_latest_restored()
+    {
+        Report[] reports = [Ago(50), Ago(30, Back), Ago(1, Back)];
+        Assert.Equal(reports[..1], OutageHistory.OnTheMap(reports, Now));
+    }
 }

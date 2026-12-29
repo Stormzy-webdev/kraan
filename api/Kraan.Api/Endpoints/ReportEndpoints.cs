@@ -48,7 +48,7 @@ public static class ReportEndpoints
             // so the frontend can tell how long the taps have been dry.
             var from = now - DefaultWindow;
             var onTheMap = all.GroupBy(r => r.SuburbId)
-                .SelectMany(suburb => OutageHistory.OnTheMap(suburb, now))
+                .SelectMany(suburb => OutageHistory.OnTheMap(suburb.ToList(), now))
                 .Select(r => r.Id)
                 .ToHashSet();
             wanted = all.Where(r => r.At >= from || onTheMap.Contains(r.Id));
